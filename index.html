@@ -307,7 +307,7 @@ function fitSets(ex,n){ex.sets=ex.sets||[];if(!ex.sets.length)ex.sets.push({});w
 function prevDone(pid,exid,i,curId){for(const s of sessOf(pid)){if(s.id===curId)continue;const d=s.log?.[exid]?.[i];if(d)return {d,s}}return null}
 const nm=s=>String(s||'').trim().toLowerCase();
 /* ---------- semanas del mesociclo ---------- */
-const NW=p=>Math.min(8,Math.max(1,(p&&p.weeks)|0||1));
+const NW=p=>Math.min(8,Math.max(1,(p&&p.weeks)|0||4));
 function wkOf(o,w,k){for(let i=w;i>=2;i--){const x=o.wk&&o.wk[i];if(x&&x[k]!=null)return x[k]}return o[k]}
 function curWk(pid){const p=D.plans[pid];if(!p)return 1;const o=curSes(pid);return Math.min(NW(p),Math.max(1,(o&&o.week)||S.wk[pid]||p.curWeek||1))}
 function proj(p,w){if(!p)return p;const q=clone(p);q._w=w;if(w>1)q.blocks.forEach(b=>{b.rounds=wkOf(b,w,'rounds');b.exercises.forEach(e=>{e.sets=clone(wkOf(e,w,'sets')||[{}]);e.same=wkOf(e,w,'same')})});return q}
