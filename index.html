@@ -194,6 +194,25 @@ body{background:var(--bg)}
 .caf{display:flex;align-items:center;gap:10px}
 .caf>span{font-size:13px;font-weight:600;color:var(--sub);flex:none}
 .caf .in{height:38px;font-size:15px;font-weight:500}
+.hlogo{width:52px;height:52px;border-radius:12px;box-shadow:0 0 0 1px var(--line)}
+.blogo{width:30px;height:30px;border-radius:8px;vertical-align:middle;margin-right:10px}
+.home{gap:12px}
+.hc{background:var(--sf);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;font:inherit;color:inherit;width:100%}
+.hc h2{font-size:24px;font-weight:800;line-height:1.1}
+.hc>b{font-size:28px;font-weight:800;line-height:1}
+.hero{border:2px solid var(--red)}
+.hero .btn2{align-self:flex-start;min-width:160px;margin-top:4px}
+.bar{height:8px;border-radius:4px;background:var(--done);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red);border-radius:4px}
+.mgrid{display:grid;gap:6px;align-items:center}
+.mh{font-size:12px;font-weight:600;color:var(--sub);text-align:center}
+.mh.on{color:var(--redt);font-weight:800}
+.mn{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc{height:36px;border-radius:8px;border:0;box-shadow:inset 0 0 0 1px var(--line);background:none;font-weight:800;color:var(--ink)}
+.mc.ok{background:var(--done);box-shadow:none}
+.mc.nx{box-shadow:inset 0 0 0 2px var(--red);color:var(--redt)}
+.hstats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (min-width:900px){.home{max-width:760px}}
 </style>
 </head>
 <body>
@@ -352,7 +371,7 @@ function render(){
  else if(r==='hist')html=histView();
  else if(r==='lista')html=listView();
  else if(r==='rec')html=recView();
- else{const id=hoyPlan();html=id?planView(PL(id),true):(mode==='loading'?loadingView():listView())}
+ else{html=plansSorted().length?homeView():(mode==='loading'?loadingView():listView())}
  const app=$('#app');const keep=app.scrollTop;
  // conservar foco en campos de la vista principal
  const fa=document.activeElement;const fid=fa&&app.contains(fa)&&fa.id;
@@ -364,14 +383,14 @@ function loadingView(){return `<div class="top"><h1>Registro Gym</h1><p class="s
 function notFound(){return `<div class="top"><h1>Entreno no encontrado</h1></div><div class="wrap"><div class="empty"><p style="margin:0">Puede que se haya borrado.</p><button class="btn" data-a="nav" data-h="entrenos">Ver entrenos</button></div></div>`}
 function statusTxt(){const n=pending.length;return mode==='cloud'?(n?'Guardando…':'Sincronizado entre tus dispositivos'):mode==='offline'?'Sin conexión · guardado en este dispositivo'+(n?' ('+n+' sin subir)':''):mode==='local'?'Guardado solo en este dispositivo':'Conectando…'}
 function renderSide(){
- const r=S.route,ps=plansSorted(),cur=r==='plan'||r==='edit'?S.id:(r==='inicio'?hoyPlan():null);
- $('#side').innerHTML=`<div class="brand">Registro Gym</div><div class="lbl">Entrenos</div>`+
+ const r=S.route,ps=plansSorted(),cur=r==='plan'||r==='edit'?S.id:null;
+ $('#side').innerHTML=`<div class="brand"><img src="icon-192.png" alt="" class="blogo">Registro Gym</div><button class="nv" data-a="nav" data-h="inicio" ${r==='inicio'?'aria-current="page"':''}>Inicio</button><div class="lbl">Entrenos</div>`+
   ps.map(p=>`<button class="nv" data-a="nav" data-h="e-${p.id}" ${p.id===cur?'aria-current="page"':''}>${esc(p.name||'Sin nombre')}${openAny(p.id)?' ·':''}</button>`).join('')+
   (ps.length?'':`<div class="status">Aún no hay entrenos</div>`)+
   `<div class="lbl">Registro</div><button class="nv" data-a="nav" data-h="historial" ${r==='hist'?'aria-current="page"':''}>Historial</button><button class="nv" data-a="nav" data-h="entrenos" ${r==='lista'?'aria-current="page"':''}>Todos los entrenos</button><button class="nv" data-a="nav" data-h="recuperar" ${r==='rec'?'aria-current="page"':''}>Recuperar datos</button><button class="nv" data-a="imp">Importar datos</button><button class="nv" data-a="exp">Exportar datos</button>
   <div style="flex:1"></div><div class="status" data-st>${statusTxt()}</div><button class="btn2" data-a="newplan">+ Nuevo entreno</button>`;
  const t=r==='hist'?'h':r==='lista'||r==='edit'?'l':'p';
- $('#tabbar').innerHTML=`<button data-a="nav" data-h="inicio" ${t==='p'?'aria-current="page"':''}>Hoy</button><button data-a="nav" data-h="entrenos" ${t==='l'?'aria-current="page"':''}>Entrenos</button><button data-a="nav" data-h="historial" ${t==='h'?'aria-current="page"':''}>Historial</button>`;
+ $('#tabbar').innerHTML=`<button data-a="nav" data-h="inicio" ${t==='p'?'aria-current="page"':''}>Inicio</button><button data-a="nav" data-h="entrenos" ${t==='l'?'aria-current="page"':''}>Entrenos</button><button data-a="nav" data-h="historial" ${t==='h'?'aria-current="page"':''}>Historial</button>`;
 }
 
 const REC={rows:null,err:null,loading:false};
@@ -398,6 +417,40 @@ function recView(){
  <p class="sub" style="margin:0;font-size:14px">Cada vez que cambias o borras un entreno o una sesión se guarda la versión anterior durante 90 días. Restaurar la vuelve a poner tal cual (y lo de ahora también queda guardado aquí).</p>
  <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="${S.rq==='del'}" data-a="rq" data-k="del">Borrados</button><button class="tab" role="tab" aria-selected="${S.rq==='all'}" data-a="rq" data-k="all">Todas las versiones</button></div></div>
  <div class="wrap">${body}</div>`}
+function nextUp(){
+ const ps=plansSorted();if(!ps.length)return null;
+ const open=Object.values(D.sessions).filter(s=>!s.ended&&D.plans[s.planId]).sort((a,b)=>(b.started||0)-(a.started||0))[0];
+ if(open)return {p:D.plans[open.planId],w:open.week||1,ses:open};
+ const last=Object.values(D.sessions).filter(s=>s.ended&&D.plans[s.planId]).sort((a,b)=>(b.ended||0)-(a.ended||0))[0];
+ let p=ps[0];if(last){const i=ps.findIndex(x=>x.id===last.planId);p=ps[(i+1)%ps.length]}
+ return {p,w:curWk(p.id),ses:null}}
+function homeView(){
+ const ps=plansSorted(),nx=nextUp(),nW=Math.max(...ps.map(NW));
+ const ended=Object.values(D.sessions).filter(s=>s.ended&&D.plans[s.planId]);
+ const doneOf=(pid,w)=>ended.some(s=>s.planId===pid&&(s.week||1)===w);
+ const total=ps.length*nW,done=ps.reduce((a,p)=>a+Array.from({length:nW},(_,i)=>doneOf(p.id,i+1)?1:0).reduce((x,y)=>x+y,0),0);
+ const pct=total?Math.round(done/total*100):0;
+ const curW=nx?nx.w:1;
+ const last=ended.sort((a,b)=>(b.ended||0)-(a.ended||0))[0];
+ const nSer=s=>Object.values(s.log||{}).reduce((a,o)=>a+Object.keys(o).length,0);
+ const d7=new Date(Date.now()-6*864e5);const d7s=d7.getFullYear()+'-'+pad(d7.getMonth()+1)+'-'+pad(d7.getDate());const wkSes=Object.values(D.sessions).filter(s=>D.plans[s.planId]&&String(s.date)>=d7s&&nSer(s)>0);
+ const nxP=nx&&proj(nx.p,nx.w);const nxEx=nxP?nxP.blocks.reduce((a,b)=>a+b.exercises.length,0):0;
+ return `<div class="top"><div class="row sp" style="align-items:center"><div class="row" style="gap:12px"><img src="icon-192.png" alt="" class="hlogo"><div><h1>Registro Gym</h1><div class="sub" style="font-size:14px">${esc(new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}))}</div></div></div></div></div>
+ <div class="wrap home">
+ ${nx?`<div class="hc hero"><div class="lbl">${nx.ses?'Sesión en curso':'Próxima sesión'}</div>
+  <h2>${esc(nx.p.name||'Entreno')}</h2>
+  <div class="sub">${NW(nx.p)>1?'Semana '+nx.w+' de '+NW(nx.p)+' · ':''}${nxP.blocks.map(b=>esc(BLKN(b.kind))).join(' · ')} · ${nxEx} ${nxEx===1?'ejercicio':'ejercicios'}</div>
+  ${nx.ses?`<div class="sub">${nSer(nx.ses)} ${nSer(nx.ses)===1?'serie apuntada':'series apuntadas'}${nx.ses.caf?' · cafeína: '+esc(nx.ses.caf):''}</div>`:''}
+  <button class="btn2" data-a="startnx" data-p="${nx.p.id}" data-w="${nx.w}">${nx.ses?'Continuar':'Empezar'}</button></div>`:''}
+ <div class="hc"><div class="row sp"><div class="lbl">Mesociclo · semana ${curW} de ${nW}</div><b>${pct}%</b></div>
+  <div class="bar"><i style="width:${pct}%"></i></div>
+  <div class="mgrid" style="grid-template-columns:minmax(90px,1.4fr) repeat(${nW},minmax(0,1fr))"><span></span>${Array.from({length:nW},(_,i)=>`<span class="mh${i+1===curW?' on':''}">S${i+1}</span>`).join('')}
+  ${ps.map(p=>`<span class="mn">${esc(p.name||'Entreno')}</span>${Array.from({length:nW},(_,i)=>{const w=i+1;const ok=doneOf(p.id,w),nxt=nx&&nx.p.id===p.id&&nx.w===w;return `<button class="mc${ok?' ok':''}${nxt?' nx':''}" data-a="startnx" data-p="${p.id}" data-w="${w}" aria-label="${esc(p.name)} semana ${w}${ok?', hecha':''}">${ok?'✓':nxt?'•':''}</button>`}).join('')}`).join('')}</div>
+  <div class="sub" style="font-size:13px">${done} de ${total} sesiones hechas</div></div>
+ <div class="hstats"><div class="hc"><div class="lbl">Últimos 7 días</div><b>${wkSes.length}</b><span class="sub">${wkSes.length===1?'sesión':'sesiones'}</span></div>
+  <div class="hc"><div class="lbl">Series (7 días)</div><b>${wkSes.reduce((a,s)=>a+nSer(s),0)}</b><span class="sub">apuntadas</span></div></div>
+ ${last?`<button class="hc" data-a="ses" data-s="${last.id}" style="text-align:left;border:1px solid var(--line)"><div class="lbl">Última sesión</div><h3 style="font-size:17px">${esc(D.plans[last.planId]?.name||last.planName||'Entreno')}${last.week?' · semana '+last.week:''}</h3><div class="sub" style="font-size:14px">${esc(fdate(last.date,{weekday:'long',day:'numeric',month:'short'}))} · ${nSer(last)} series${last.caf?' · cafeína: '+esc(last.caf):''}</div></button>`:''}
+ </div>`}
 function listView(){
  const ps=plansSorted();
  return `<div class="top"><div class="row sp"><h1>Entrenos</h1><button class="btn2" data-a="newplan" style="min-height:40px">+ Nuevo</button></div><span class="status" data-st>${statusTxt()}</span></div><div class="wrap">`+
@@ -608,6 +661,7 @@ function ensureSes(p){let s=curSes(p.id);if(s&&Date.now()-lastAct(s)>12*3600e3){
 function exSnap(ex){return {name:ex.name,mat:ex.mat,goal:ex.goal}}
 const A={
  nav:d=>{S.sheet=null;go(d.h)},
+ startnx:d=>{S.wk[d.p]=+d.w;S.blk[d.p]=-1;S.sheet=null;go('e-'+d.p)},
  newplan:()=>{const id=rid();const ord=Math.max(0,...Object.values(D.plans).map(p=>p.order||0))+1;
   put('p',{id,name:'Nuevo entreno',order:ord,weeks:4,curWeek:1,blocks:['movilidad','activacion','fuerza'].map(k=>({id:rid(),kind:k,rounds:k==='fuerza'?3:2,exercises:[]})),created:Date.now()});S.sheet=null;go('editar-'+id);
   setTimeout(()=>{const n=$('#pname');if(n){n.focus();n.select()}},60)},
