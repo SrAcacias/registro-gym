@@ -331,7 +331,7 @@ function weekBar(p,act){const n=NW(p);if(n<2)return '';const w=curWk(p.id);
  return `<div class="wks" role="group" aria-label="Semana del mesociclo"><span class="wkl">Semana</span>${Array.from({length:n},(_,i)=>`<button class="wkb" data-a="${act}" data-p="${p.id}" data-w="${i+1}" aria-pressed="${w===i+1}" aria-label="Semana ${i+1}">${i+1}</button>`).join('')}</div>`}
 
 /* ---------- estado de UI ---------- */
-const S={route:'inicio',id:null,blk:{},wk:{},sheet:null,armed:null,hv:'dia',hq:''};
+const S={rq:'del',route:'inicio',id:null,blk:{},wk:{},sheet:null,armed:null,hv:'dia',hq:''};
 let armT=null;
 function arm(key){if(S.armed===key)return true;S.armed=key;clearTimeout(armT);armT=setTimeout(()=>{S.armed=null;render()},3500);render();return false}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400)}
@@ -340,6 +340,7 @@ function parseHash(){const h=location.hash.slice(1);let m;
  else if(m=h.match(/^e-([a-z0-9]+)$/)){S.route='plan';S.id=m[1]}
  else if(m=h.match(/^editar-([a-z0-9]+)$/)){S.route='edit';S.id=m[1]}
  else if(h==='entrenos'){S.route='lista';S.id=null}
+ else if(h==='recuperar'){S.route='rec';S.id=null}
  else {S.route='inicio';S.id=null}}
 function go(h){if(location.hash==='#'+h){parseHash();render()}else location.hash=h}
 function hoyPlan(){const open=Object.values(D.sessions).filter(s=>!s.ended&&D.plans[s.planId]).sort((a,b)=>(b.started||0)-(a.started||0))[0];if(open)return open.planId;let last=null;try{last=localStorage.getItem(LK+'-last')}catch(e){}if(last&&D.plans[last])return last;return plansSorted()[0]?.id}
@@ -350,6 +351,7 @@ function render(){
  if(r==='plan'||r==='edit'){if(!D.plans[S.id])html=mode==='loading'?loadingView():notFound();else html=r==='plan'?planView(PL(S.id)):editView(PL(S.id))}
  else if(r==='hist')html=histView();
  else if(r==='lista')html=listView();
+ else if(r==='rec')html=recView();
  else{const id=hoyPlan();html=id?planView(PL(id),true):(mode==='loading'?loadingView():listView())}
  const app=$('#app');const keep=app.scrollTop;
  // conservar foco en campos de la vista principal
@@ -366,12 +368,36 @@ function renderSide(){
  $('#side').innerHTML=`<div class="brand">Registro Gym</div><div class="lbl">Entrenos</div>`+
   ps.map(p=>`<button class="nv" data-a="nav" data-h="e-${p.id}" ${p.id===cur?'aria-current="page"':''}>${esc(p.name||'Sin nombre')}${openAny(p.id)?' ·':''}</button>`).join('')+
   (ps.length?'':`<div class="status">Aún no hay entrenos</div>`)+
-  `<div class="lbl">Registro</div><button class="nv" data-a="nav" data-h="historial" ${r==='hist'?'aria-current="page"':''}>Historial</button><button class="nv" data-a="nav" data-h="entrenos" ${r==='lista'?'aria-current="page"':''}>Todos los entrenos</button><button class="nv" data-a="imp">Importar datos</button><button class="nv" data-a="exp">Exportar datos</button>
+  `<div class="lbl">Registro</div><button class="nv" data-a="nav" data-h="historial" ${r==='hist'?'aria-current="page"':''}>Historial</button><button class="nv" data-a="nav" data-h="entrenos" ${r==='lista'?'aria-current="page"':''}>Todos los entrenos</button><button class="nv" data-a="nav" data-h="recuperar" ${r==='rec'?'aria-current="page"':''}>Recuperar datos</button><button class="nv" data-a="imp">Importar datos</button><button class="nv" data-a="exp">Exportar datos</button>
   <div style="flex:1"></div><div class="status" data-st>${statusTxt()}</div><button class="btn2" data-a="newplan">+ Nuevo entreno</button>`;
  const t=r==='hist'?'h':r==='lista'||r==='edit'?'l':'p';
  $('#tabbar').innerHTML=`<button data-a="nav" data-h="inicio" ${t==='p'?'aria-current="page"':''}>Hoy</button><button data-a="nav" data-h="entrenos" ${t==='l'?'aria-current="page"':''}>Entrenos</button><button data-a="nav" data-h="historial" ${t==='h'?'aria-current="page"':''}>Historial</button>`;
 }
 
+const REC={rows:null,err:null,loading:false};
+async function loadRec(){if(!SB){REC.err='local';render();return}REC.loading=true;REC.err=null;render();
+ try{REC.rows=await api('GET','gym_history?select=hid,tbl,id,op,at,data&order=at.desc&limit=400')}catch(e){REC.err=String(e.message||e)}REC.loading=false;render()}
+function recItem(r){const k=r.tbl==='gym_plans'?'p':'s',d=r.data||{};const at=new Date(r.at);
+ const when=at.toLocaleDateString('es-ES',{day:'numeric',month:'short'})+' '+at.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+ let title,info;
+ if(k==='p'){title=d.name||'Entreno';info=(d.blocks||[]).reduce((a,b)=>a+(b.exercises||[]).length,0)+' ejercicios'}
+ else{const n=Object.values(d.log||{}).reduce((a,o)=>a+Object.keys(o).length,0);title=(D.plans[d.planId]?.name||d.planName||'Sesión')+' · '+fdate(d.date||today(),{day:'numeric',month:'short'})+(d.week?' · semana '+d.week:'');info=n+(n===1?' serie':' series')+(d.ended?'':' · en curso')}
+ const gone=!store(k)[r.id];
+ return `<div class="pc"><div class="row sp" style="width:100%"><div><div class="lbl">${k==='p'?'Entreno':'Sesión'} · ${r.op==='DELETE'?'borrado':'versión anterior'}${gone&&r.op!=='DELETE'?' · ya no existe':''}</div><h2 style="font-size:16px">${esc(title)}</h2></div><button class="btn3" data-a="recgo" data-h="${r.hid}" style="min-height:40px">Restaurar</button></div>
+ <div class="sub" style="font-size:13px">${esc(info)} · guardado el ${esc(when)}</div></div>`}
+function recView(){
+ if(REC.rows==null&&!REC.loading&&!REC.err)setTimeout(loadRec,0);
+ let body;
+ if(REC.err==='local')body=`<div class="empty"><p class="sub" style="margin:0">El historial solo existe cuando la app está conectada a Supabase.</p></div>`;
+ else if(REC.err)body=`<div class="empty"><p class="sub" style="margin:0">No se pudo cargar el historial (${esc(REC.err)}).</p><button class="btn3" data-a="recload">Reintentar</button></div>`;
+ else if(!REC.rows)body=`<p class="sub">Cargando…</p>`;
+ else{let rows=REC.rows;if(S.rq==='del')rows=rows.filter(r=>r.op==='DELETE'&&!store(r.tbl==='gym_plans'?'p':'s')[r.id]);
+  const seen=new Set();rows=rows.filter(r=>{const key=r.tbl+r.id+JSON.stringify(r.data);if(seen.has(key))return false;seen.add(key);return true});
+  body=rows.length?rows.slice(0,150).map(recItem).join(''):`<div class="empty"><p class="sub" style="margin:0">${S.rq==='del'?'No hay nada borrado en los últimos 90 días.':'Aún no hay versiones anteriores.'}</p></div>`}
+ return `<div class="top"><div class="row sp"><h1>Recuperar datos</h1><button class="btn3" data-a="recload" style="min-height:40px">Actualizar</button></div>
+ <p class="sub" style="margin:0;font-size:14px">Cada vez que cambias o borras un entreno o una sesión se guarda la versión anterior durante 90 días. Restaurar la vuelve a poner tal cual (y lo de ahora también queda guardado aquí).</p>
+ <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="${S.rq==='del'}" data-a="rq" data-k="del">Borrados</button><button class="tab" role="tab" aria-selected="${S.rq==='all'}" data-a="rq" data-k="all">Todas las versiones</button></div></div>
+ <div class="wrap">${body}</div>`}
 function listView(){
  const ps=plansSorted();
  return `<div class="top"><div class="row sp"><h1>Entrenos</h1><button class="btn2" data-a="newplan" style="min-height:40px">+ Nuevo</button></div><span class="status" data-st>${statusTxt()}</span></div><div class="wrap">`+
@@ -379,7 +405,7 @@ function listView(){
  <div class="sub" style="font-size:13px">${p.blocks.map(b=>esc(BLKN(b.kind))+' '+b.rounds+'v').join(' · ')||'Sin bloques'}</div>
  <div class="sub" style="font-size:13px">${NW(p)>1?'Semana '+curWk(p.id)+' de '+NW(p)+' · ':''}${l?'Última vez: '+esc(fdate(l.date)):'Sin registros todavía'}</div>
  <div class="row" style="flex-wrap:wrap"><button class="btn2" data-a="nav" data-h="e-${p.id}">Entrenar</button><button class="btn3" data-a="nav" data-h="editar-${p.id}">Editar</button><button class="btn3" data-a="dup" data-p="${p.id}">Duplicar</button></div></div>`}).join('')
- :`<div class="empty"><h2 style="font-size:20px">Aún no hay entrenos</h2><p style="margin:0" class="sub">Crea el primero con lo que te ha pasado tu entrenadora: bloques, vueltas y ejercicios con su pauta.</p><button class="btn2" data-a="newplan">+ Nuevo entreno</button></div>`)+`<div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn3" data-a="imp">Importar datos</button><button class="btn3" data-a="exp">Exportar datos</button></div></div>`;
+ :`<div class="empty"><h2 style="font-size:20px">Aún no hay entrenos</h2><p style="margin:0" class="sub">Crea el primero con lo que te ha pasado tu entrenadora: bloques, vueltas y ejercicios con su pauta.</p><button class="btn2" data-a="newplan">+ Nuevo entreno</button></div>`)+`<div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn3" data-a="nav" data-h="recuperar">Recuperar datos</button><button class="btn3" data-a="imp">Importar datos</button><button class="btn3" data-a="exp">Exportar datos</button></div></div>`;
 }
 
 function planView(p,isHoy){
@@ -631,6 +657,10 @@ const A={
  finish:d=>{const ses=curSes(d.p);if(!ses){toast('Aún no has apuntado ninguna serie');return}if(!arm('fin'+d.p))return;S.armed=null;const s=clone(ses);s.ended=Date.now();S.blk[d.p]=-1;put('s',s);const rp=D.plans[d.p];if(rp&&NW(rp)>1&&s.week){const nx=Math.min(NW(rp),s.week+1);const r=clone(rp);r.curWeek=nx;S.wk[d.p]=nx;put('p',r);toast(nx>s.week?'Sesión finalizada. La próxima vez: semana '+nx:'Sesión finalizada')}else toast('Sesión finalizada')},
  hv:d=>{S.hv=d.v;render()},
  ses:d=>openSheet({t:'ses',s:d.s}),
+ rq:d=>{S.rq=d.k;render()},
+ recload:()=>loadRec(),
+ recgo:d=>{const r=(REC.rows||[]).find(x=>String(x.hid)===String(d.h));if(!r)return;if(!arm('rc'+d.h)){toast('Toca otra vez para restaurar');return}S.armed=null;
+  const k=r.tbl==='gym_plans'?'p':'s';const o=clone(r.data);o.id=r.id;put(k,o);toast('Restaurado');setTimeout(loadRec,1500)},
  bname:()=>openSheet({t:'bname',b:null,v:{}}),
  bnsave:()=>{const sh=S.sheet;const n=String(sh.v.name||'').trim().slice(0,40);if(!n){toast('Escribe un nombre');return}const p=clone(PL(S.id));if(sh.b){const b=findBlock(p,sh.b);if(b)b.kind=n}else p.blocks.push({id:rid(),kind:n,rounds:2,exercises:[]});S.sheet=null;put('p',p)},
  sesend:d=>{const s=clone(D.sessions[d.s]);if(!s)return;s.ended=Date.now();S.sheet=null;put('s',s);toast('Sesión finalizada')},
