@@ -577,7 +577,8 @@ function exLine(e,log){return `<div style="background:var(--pend);border-radius:
 
 /* ---------- acciones ---------- */
 function getPlan(){return PL(S.sheet?.p||S.id)}
-function ensureSes(p){let s=curSes(p.id);if(s&&s.date!==today()){const c=clone(s);c.ended=c.ended||Date.now();put('s',c);s=null}if(!s){s={id:rid(),planId:p.id,planName:p.name,week:curWk(p.id),date:today(),started:Date.now(),ended:null,log:{},notes:'',snap:{}}}return clone(s)}
+function lastAct(s){let t=s.started||0;for(const o of Object.values(s.log||{}))for(const d of Object.values(o))if(d&&d.t>t)t=d.t;return Math.max(t,s.updated||0)}
+function ensureSes(p){let s=curSes(p.id);if(s&&Date.now()-lastAct(s)>12*3600e3){const c=clone(s);c.ended=c.ended||Date.now();put('s',c);s=null}if(!s){s={id:rid(),planId:p.id,planName:p.name,week:curWk(p.id),date:today(),started:Date.now(),ended:null,log:{},notes:'',snap:{}}}return clone(s)}
 function exSnap(ex){return {name:ex.name,mat:ex.mat,goal:ex.goal}}
 const A={
  nav:d=>{S.sheet=null;go(d.h)},
