@@ -45,6 +45,9 @@ select.in{text-align:left;appearance:none;-webkit-appearance:none}
 /* shell */
 #shell{min-height:100%;display:flex}
 #side{display:none}
+.uni{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+.uni .cell{padding:2px 1px}
+.uni .cell .cv{font-size:15px}
 #app{flex:1;display:flex;flex-direction:column;min-height:100vh;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 #tabbar{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--sf);border-top:1px solid var(--line);padding:4px 0 env(safe-area-inset-bottom);z-index:20}
 #tabbar button{background:none;border:0;min-height:54px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--sub)}
@@ -239,7 +242,7 @@ const fdate=(s,o)=>pdate(s).toLocaleDateString('es-ES',o||{weekday:'short',day:'
 const clone=o=>JSON.parse(JSON.stringify(o));
 const ICON={up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>',down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>'};
 
-const MAT={none:{n:'Sin material',load:null},mancuernas:{n:'Mancuernas',load:'kg'},barra:{n:'Barra',load:'kg'},kettlebell:{n:'Kettlebell',load:'kg'},maquina:{n:'Máquina',load:'kg'},goma:{n:'Goma',load:'goma'},cajon:{n:'Cajón',load:'cm'},otro:{n:'Otro',load:'txt'}};
+const MAT={none:{n:'Sin material',load:null},mancuernas:{n:'Mancuernas',load:'kg'},barra:{n:'Barra',load:'kg'},kettlebell:{n:'Kettlebell',load:'kg'},maquina:{n:'Máquina',load:'kg'},balon:{n:'Balón',load:'kg'},goma:{n:'Goma',load:'goma'},cajon:{n:'Cajón',load:'cm'},otro:{n:'Otro',load:'txt'}};
 const LOADL={kg:'Peso (kg)',goma:'Goma',cm:'Altura (cm)',txt:'Material'};
 const LOADS={kg:'Kg',goma:'Goma',cm:'Cm',txt:'Mat.'};
 const GOAL={reps:{n:'Reps',f:['reps']},rango:{n:'Rango',f:['reps']},rir:{n:'Rango + RIR',f:['reps','rir']},rm:{n:'Rango + %RM',f:['reps','pct']},rpe:{n:'RPE',f:['reps','rpe']},seg:{n:'Segundos',f:['secs']},otro:{n:'Otro',f:['text']}};
@@ -327,10 +330,19 @@ function doneTxt(ex,d){if(!d)return '';const o=[];
  if(d.reps)o.push(d.reps+(d.load&&MAT[ex.mat]?.load==='kg'?'':' reps'));if(d.secs)o.push(d.secs+' s');if(d.text)o.push(d.text);
  let s=o.join(' ');const l=shortLoad(ex,d.load);if(l)s=(d.reps&&MAT[ex.mat]?.load==='kg')?d.reps+' × '+l:(s?s+' · ':'')+l;
  if(d.rir!=null&&d.rir!=='')s+=' · RIR '+d.rir;if(d.rpe)s+=' · RPE '+d.rpe;return s||'✓'}
-function blockDone(b,ses){if(!b.exercises.length)return false;for(const e of b.exercises)for(let i=0;i<b.rounds;i++)if(!ses?.log?.[e.id]?.[i])return false;return true}
-function curCell(b,ses){for(let i=0;i<b.rounds;i++)for(const e of b.exercises)if(!ses?.log?.[e.id]?.[i])return e.id+':'+i;return ''}
+/* unilateral: cada serie tiene dos cajas. Caja 0 = primer lado (los datos de siempre), caja 1 = segundo lado, guardada en rec.b */
+const partA=r=>{if(!r)return null;const a={};for(const k in r)if(k!=='b')a[k]=r[k];return Object.keys(a).length?a:null};
+const partB=r=>r&&r.b||null;
+const sideK=(ex,h)=>{const f=ex.side==='der'?'der':'izq';return h?(f==='izq'?'der':'izq'):f};
+const sideS=(ex,h)=>sideK(ex,h)==='izq'?'Izq.':'Der.';
+const hs=ex=>uniOf(ex)?[0,1]:[0];const LADO={izq:'izquierdo',der:'derecho'};
+function cellRec(ex,rec,h){return uniOf(ex)?(h?partB(rec):partA(rec)):rec}
+function recTxt(ex,d){if(!d)return '';if(!uniOf(ex)||!d.b)return doneTxt(ex,uniOf(ex)?partA(d):d);const a=partA(d);return (a?sideS(ex,0)+' '+doneTxt(ex,a)+' / ':'')+sideS(ex,1)+' '+doneTxt(ex,d.b)}
+function recNotes(d){return [d&&d.note,d&&d.b&&d.b.note].filter(Boolean).join(' / ')}
+function blockDone(b,ses){if(!b.exercises.length)return false;for(const e of b.exercises)for(let i=0;i<b.rounds;i++)for(const h of hs(e))if(!cellRec(e,ses?.log?.[e.id]?.[i],h))return false;return true}
+function curCell(b,ses){for(let i=0;i<b.rounds;i++)for(const e of b.exercises)for(const h of hs(e))if(!cellRec(e,ses?.log?.[e.id]?.[i],h))return e.id+':'+i+':'+h;return ''}
 function fitSets(ex,n){ex.sets=ex.sets||[];if(!ex.sets.length)ex.sets.push({});while(ex.sets.length<n)ex.sets.push(clone(ex.sets[ex.sets.length-1]));if(ex.sets.length>n)ex.sets.length=n}
-function prevDone(pid,exid,i,curId){for(const s of sessOf(pid)){if(s.id===curId)continue;const d=s.log?.[exid]?.[i];if(d)return {d,s}}return null}
+function prevDone(pid,exid,i,curId,ex,h){for(const s of sessOf(pid)){if(s.id===curId)continue;let d=s.log?.[exid]?.[i];if(ex)d=cellRec(ex,d,h||0);if(d)return {d,s}}return null}
 const nm=s=>String(s||'').trim().toLowerCase();
 /* ---------- semanas del mesociclo ---------- */
 const NW=p=>Math.min(8,Math.max(1,(p&&p.weeks)|0||4));
@@ -467,18 +479,20 @@ function planView(p,isHoy){
  let bi=Math.min(S.blk[p.id]??-1,p.blocks.length-1);
  if(bi<0){bi=p.blocks.findIndex(b=>!blockDone(b,ses));if(bi<0)bi=0}
  const b=p.blocks[bi],n=Math.max(1,b.rounds|0),cc=curCell(b,ses);
- const sel=S.sheet&&S.sheet.t==='set'?S.sheet.e+':'+S.sheet.i:'';
- const cols=`grid-template-columns:minmax(120px,1fr) repeat(${n},minmax(48px,62px))`;
+ const sel=S.sheet&&S.sheet.t==='set'?S.sheet.e+':'+S.sheet.i+':'+(S.sheet.h||0):'';
+ const anyUni=b.exercises.some(uniOf),cw=anyUni?[84,104]:[48,62];
+ const cols=`grid-template-columns:minmax(120px,1fr) repeat(${n},minmax(${cw[0]}px,${cw[1]}px))`;
  const rows=b.exercises.map(ex=>`<div class="r grid" style="${cols}"><button class="exb" data-a="obs" data-b="${b.id}" data-e="${ex.id}" aria-label="Observaciones de ${esc(ex.name)}"><b>${esc(ex.name||'Ejercicio')}</b><small>${MAT[ex.mat]?.load==='goma'&&setOf(ex,0).load&&gomaHex(setOf(ex,0).load)?`<span class="dot" style="background:${gomaHex(setOf(ex,0).load)}"></span>`:''}${esc(exSummary(ex))}${ex.obs?' <i>· obs.</i>':''}</small></button>`+
-  Array.from({length:n},(_,i)=>{const d=ses?.log?.[ex.id]?.[i];let cls='cell',main,small='';
-   if(d){main=d.reps||(d.secs?d.secs+' s':'')||(d.text?'✓':'')||'✓';small=shortLoad(ex,d.load)+(d.note?' ✎':'')}else{cls+=(cc===ex.id+':'+i)?' cn':' cp';main='S'+(i+1)}
-   if(sel===ex.id+':'+i)cls+=' sel';
-   return `<button class="${cls}" data-a="set" data-b="${b.id}" data-e="${ex.id}" data-i="${i}" aria-label="${esc(ex.name)}, serie ${i+1}${d?', hecha':''}"><span class="cv">${esc(main)}</span>${small?`<span class="cs">${esc(small)}</span>`:''}</button>`}).join('')+`</div>`).join('');
+  Array.from({length:n},(_,i)=>{const u=uniOf(ex);const cells=hs(ex).map(h=>{const d=cellRec(ex,ses?.log?.[ex.id]?.[i],h);let cls='cell',main,small='';const key=ex.id+':'+i+':'+h;
+   if(d){main=d.reps||(d.secs?d.secs+' s':'')||(d.text?'✓':'')||'✓';small=(u?sideS(ex,h)+' ':'')+shortLoad(ex,d.load)+(d.note?' ✎':'')}else{cls+=(cc===key)?' cn':' cp';main='S'+(i+1);if(u)small=sideS(ex,h)}
+   if(sel===key)cls+=' sel';
+   return `<button class="${cls}" data-a="set" data-b="${b.id}" data-e="${ex.id}" data-i="${i}" data-h="${h}" aria-label="${esc(ex.name)}, serie ${i+1}${u?', lado '+LADO[sideK(ex,h)]:''}${d?', hecha':''}"><span class="cv">${esc(main)}</span>${small?`<span class="cs">${esc(small.trim())}</span>`:''}</button>`}).join('');
+   return u?`<div class="uni">${cells}</div>`:cells}).join('')+`</div>`).join('');
  return `<div class="top"><div class="row sp" style="align-items:baseline"><h1>${esc(p.name)}</h1><span class="sub" style="font-size:13px;white-space:nowrap">${esc(ses?fdate(ses.date):fdate(today()))}</span></div>
  ${weekBar(p,'wk')}<label class="caf"><span>Cafeína</span><input class="in l" id="caf" data-p="${p.id}" value="${esc(ses?.caf??'')}" placeholder="¿Has tomado? Ej.: sí, 200 mg a las 17:00" autocomplete="off"></label><div class="tabs" role="tablist">${p.blocks.map((x,i)=>`<button class="tab" role="tab" aria-selected="${i===bi}" data-a="blk" data-p="${p.id}" data-i="${i}">${esc(BLKN(x.kind))}${blockDone(x,ses)?' ✓':''}</button>`).join('')}</div></div>
  <div class="wrap">
  <div class="bh"><div><div class="k">BLOQUE ${bi+1} DE ${p.blocks.length}</div><div class="t">${esc(b.title||BLKN(b.kind))}</div></div><span class="pill">${n} ${n===1?'VUELTA':'VUELTAS'}</span></div>
- ${b.exercises.length?`<div class="hsc"><div style="display:flex;flex-direction:column;gap:6px;min-width:${120+n*54}px"><div class="grid gh" style="${cols}"><span>Ejercicio</span>${Array.from({length:n},(_,i)=>`<span>S${i+1}</span>`).join('')}</div>${rows}</div></div>
+ ${b.exercises.length?`<div class="hsc"><div style="display:flex;flex-direction:column;gap:6px;min-width:${120+n*(cw[0]+6)}px"><div class="grid gh" style="${cols}"><span>Ejercicio</span>${Array.from({length:n},(_,i)=>`<span>S${i+1}</span>`).join('')}</div>${rows}</div></div>
  <p class="sub" style="font-size:13px;margin:4px 4px 0">Toca un ejercicio para ver sus observaciones, o una serie para ver la pauta y apuntar lo que has hecho.</p>`
  :`<div class="empty"><p style="margin:0">Este bloque no tiene ejercicios.</p><button class="btn2" data-a="nav" data-h="editar-${p.id}">Añadir ejercicios</button></div>`}
  </div>
@@ -523,13 +537,13 @@ function histView(){
   if(!rows.length)body+=`<div class="empty"><p style="margin:0" class="sub">${list.length?'Aún no has apuntado series de este ejercicio.':'Todavía no hay ejercicios.'}</p></div>`;
   else{
    const ex0=rows[0].ex,isKg=MAT[ex0.mat]?.load==='kg';let best=null;
-   for(const r of rows)for(const i in r.log){const d=r.log[i];const sc=isKg?(+d.load||0)*1000+(+d.reps||0):(+d.reps||+d.secs||0);if(!best||sc>best.sc)best={sc,d,s:r.s}}
+   for(const r of rows)for(const i in r.log)for(const d of [cellRec(r.ex,r.log[i],0),uniOf(r.ex)?partB(r.log[i]):null].filter(Boolean)){const sc=isKg?(+d.load||0)*1000+(+d.reps||0):(+d.reps||+d.secs||0);if(!best||sc>best.sc)best={sc,d,s:r.s}}
    const n=Math.max(...rows.map(r=>Math.max(...Object.keys(r.log).map(Number))+1));
    const cols=`grid-template-columns:minmax(96px,1fr) repeat(${n},minmax(48px,62px))`;
    body+=`<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="stat"><span class="lbl">Mejor serie</span><b>${esc(best?doneTxt(ex0,best.d):'—')}</b></div><div class="stat"><span class="lbl">Sesiones</span><b>${rows.length}</b></div></div>
    <div class="hsc"><div style="display:flex;flex-direction:column;gap:6px;min-width:${96+n*54}px"><div class="grid gh" style="${cols}"><span>Día</span>${Array.from({length:n},(_,i)=>`<span>S${i+1}</span>`).join('')}</div>`+
-   rows.map(r=>`<div class="r grid" style="${cols};align-items:center"><div><div style="font-weight:800;font-size:14px;text-transform:uppercase">${esc(fdate(r.s.date,{day:'numeric',month:'short'}))}${best&&best.s===r.s?' <span class="tag">RÉCORD</span>':''}</div><div class="sub" style="font-size:11px">${esc(Object.values(r.log).map(d=>d.note).filter(Boolean).join(' · ').slice(0,60))}</div></div>`+
-    Array.from({length:n},(_,i)=>{const d=r.log[i];return d?`<span class="cell" style="min-height:50px"><span class="cv">${esc(d.reps||(d.secs?d.secs+' s':'✓'))}</span><span class="cs">${esc(shortLoad(r.ex,d.load))}</span></span>`:`<span class="cell cp" style="min-height:50px">·</span>`}).join('')+`</div>`).join('')+`</div></div>`;
+   rows.map(r=>`<div class="r grid" style="${cols};align-items:center"><div><div style="font-weight:800;font-size:14px;text-transform:uppercase">${esc(fdate(r.s.date,{day:'numeric',month:'short'}))}${best&&best.s===r.s?' <span class="tag">RÉCORD</span>':''}</div><div class="sub" style="font-size:11px">${esc(Object.values(r.log).map(recNotes).filter(Boolean).join(' · ').slice(0,60))}</div></div>`+
+    Array.from({length:n},(_,i)=>{const u=uniOf(r.ex);const c=hs(r.ex).map(h=>{const d=cellRec(r.ex,r.log[i],h);return d?`<span class="cell" style="min-height:50px"><span class="cv">${esc(d.reps||(d.secs?d.secs+' s':'✓'))}</span><span class="cs">${esc(((u?sideS(r.ex,h)+' ':'')+shortLoad(r.ex,d.load)).trim())}</span></span>`:`<span class="cell cp" style="min-height:50px">·</span>`}).join('');return u?`<div class="uni">${c}</div>`:c}).join('')+`</div>`).join('')+`</div></div>`;
   }
  }
  return `<div class="top"><h1 style="text-transform:uppercase">Historial</h1><div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="${S.hv==='dia'}" data-a="hv" data-v="dia">Por día</button><button class="tab" role="tab" aria-selected="${S.hv==='ex'}" data-a="hv" data-v="ex">Por ejercicio</button></div></div><div class="wrap">${body}</div>`;
@@ -561,29 +575,29 @@ function fieldInput(id,f,ex,val,opts={}){
 
 function setSheet(sh){
  const p=PL(sh.p);const b=p&&findBlock(p,sh.b);const ex=b&&findEx(p,sh.b,sh.e);if(!ex)return '';
- const i=sh.i,n=b.rounds,s=setOf(ex,i),ses=curSes(p.id),done=ses?.log?.[ex.id]?.[i];const L=MAT[ex.mat]?.load;
- const v=sh.v;const prev=prevDone(p.id,ex.id,i,ses?.id);const todayPrev=i>0?ses?.log?.[ex.id]?.[i-1]:null;
+ const i=sh.i,h=sh.h||0,u=uniOf(ex),n=b.rounds,s=setOf(ex,i),ses=curSes(p.id),rec=ses?.log?.[ex.id]?.[i],done=cellRec(ex,rec,h);const L=MAT[ex.mat]?.load;
+ const v=sh.v;const prev=prevDone(p.id,ex.id,i,ses?.id,ex,h);const tp=u&&h?cellRec(ex,rec,0):(i>0?cellRec(ex,ses?.log?.[ex.id]?.[i-1],h):null);const tpL=u&&h?`S${i+1} lado ${LADO[sideK(ex,0)]}`:`S${i}${u?' lado '+LADO[sideK(ex,h)]:''}`;const todayPrev=tp;
  const pk=[[L?LOADL[L].replace(' (kg)','').replace(' (cm)',''):'Material',L?(L==='kg'&&s.load?s.load+' kg':L==='cm'&&s.load?s.load+' cm':s.load||'—'):'Ninguno']];
  for(const f of GOAL[ex.goal].f)pk.push([FL[f],s[f]?(f==='pct'?s[f]+'%':f==='secs'?s[f]+' s'+(uniOf(ex)?'/lado':''):s[f]):'—']);
  if(uniOf(ex))pk.push(['Unilateral',ex.side?'Empieza '+SIDE[ex.side]:'Sí']);
  const df=['load'].concat(DONEF[ex.goal]);
- return `<div class="sh"><div class="row sp" style="align-items:flex-start"><div><div class="lbl" style="color:var(--redt)">SERIE ${i+1} DE ${n}${L?'':' · SIN MATERIAL'}</div><h2 style="font-size:24px;font-weight:800;line-height:1.15">${esc(ex.name)}</h2></div>${closeBtn}</div>
+ return `<div class="sh"><div class="row sp" style="align-items:flex-start"><div><div class="lbl" style="color:var(--redt)">SERIE ${i+1} DE ${n}${u?' · LADO '+LADO[sideK(ex,h)].toUpperCase():''}${L?'':' · SIN MATERIAL'}</div><h2 style="font-size:24px;font-weight:800;line-height:1.15">${esc(ex.name)}</h2></div>${closeBtn}</div>
  <div class="box"><div class="lbl">Lo que te pauta tu entrenadora</div><div class="kv">${pk.map(([k,val])=>`<div><span>${esc(k)}</span><b>${L==='goma'&&k==='Goma'&&gomaHex(val)?`<span class="dot" style="background:${gomaHex(val)}"></span>`:''}${esc(val)}</b></div>`).join('')}</div>${ex.obs?`<div class="sub" style="font-size:13px">${esc(ex.obs)}</div>`:''}</div>
  <div class="box done"><div class="lbl" style="color:var(--redt)">Lo que he hecho</div><div class="fields">${df.map(f=>fieldInput('d-'+f,f,ex,v[f]??'',{done:true,short:true})).join('')}</div>
  <input class="in l" id="d-note" data-f="note" value="${esc(v.note??'')}" placeholder="Nota de esta serie" style="font-weight:500"></div>
- ${todayPrev||prev?`<div class="sub" style="font-size:13px">${todayPrev?`S${i} de hoy: ${esc(doneTxt(ex,todayPrev))}`:''}${todayPrev&&prev?'<br>':''}${prev?`Última vez (${esc(fdate(prev.s.date,{day:'numeric',month:'short'}))}${prev.s.week?', sem. '+prev.s.week:''}): ${esc(doneTxt(ex,prev.d))}`:''}</div>`:''}
- <div class="row"><button class="btn" style="flex:1" data-a="copypauta">Copiar pauta</button><button class="btn2" style="flex:1.4" data-a="saveset">Guardar S${i+1}</button></div>
+ ${todayPrev||prev?`<div class="sub" style="font-size:13px">${todayPrev?`${esc(tpL)} de hoy: ${esc(doneTxt(ex,todayPrev))}`:''}${todayPrev&&prev?'<br>':''}${prev?`Última vez (${esc(fdate(prev.s.date,{day:'numeric',month:'short'}))}${prev.s.week?', sem. '+prev.s.week:''}): ${esc(doneTxt(ex,prev.d))}`:''}</div>`:''}
+ <div class="row"><button class="btn" style="flex:1" data-a="copypauta">Copiar pauta</button><button class="btn2" style="flex:1.4" data-a="saveset">Guardar S${i+1}${u?' '+sideS(ex,h):''}</button></div>
  ${done?`<button class="link" data-a="delset">${S.armed==='ds'?'¿Borrar este registro? Toca otra vez':'Borrar lo apuntado en esta serie'}</button>`:''}</div>`;
 }
 function obsSheet(sh){
  const p=PL(sh.p);const ex=p&&findEx(p,sh.b,sh.e);if(!ex)return '';
- const ses=curSes(p.id);const notes=Object.entries(ses?.log?.[ex.id]||{}).filter(([,d])=>d.note);
+ const ses=curSes(p.id);const notes=Object.entries(ses?.log?.[ex.id]||{}).filter(([,d])=>recNotes(d));
  const past=[];for(const s of sessOf(p.id)){if(s.id===ses?.id||!s.log?.[ex.id])continue;past.push(s);if(past.length>=4)break}
  return `<div class="sh"><div class="row sp" style="align-items:flex-start"><div><div class="lbl" style="color:var(--redt)">${esc(exSummary(ex))}</div><h2 style="font-size:24px;font-weight:800;line-height:1.15">${esc(ex.name)}</h2></div>${closeBtn}</div>
  <label class="fl"><span>Observaciones de tu entrenadora</span><textarea class="in" id="o-obs" data-f="obs" placeholder="Técnica, tempo, descanso…">${esc(sh.v.obs??ex.obs??'')}</textarea></label>
  <button class="btn2" data-a="saveobs">Guardar observaciones</button>
- ${notes.length?`<div class="fl"><span>Notas de hoy</span>${notes.map(([k,d])=>`<div style="font-size:14px"><b>S${+k+1}</b> · ${esc(d.note)}</div>`).join('')}</div>`:''}
- ${past.length?`<div class="fl"><span>Veces anteriores</span>${past.map(s=>`<div style="font-size:14px"><b>${esc(fdate(s.date,{day:'numeric',month:'short'}))}</b> · ${Object.entries(s.log[ex.id]).sort((a,b)=>a[0]-b[0]).map(([k,d])=>'S'+(+k+1)+' '+esc(doneTxt(ex,d))).join(' · ')}</div>`).join('')}</div>`:''}
+ ${notes.length?`<div class="fl"><span>Notas de hoy</span>${notes.map(([k,d])=>`<div style="font-size:14px"><b>S${+k+1}</b> · ${esc(recNotes(d))}</div>`).join('')}</div>`:''}
+ ${past.length?`<div class="fl"><span>Veces anteriores</span>${past.map(s=>`<div style="font-size:14px"><b>${esc(fdate(s.date,{day:'numeric',month:'short'}))}</b> · ${Object.entries(s.log[ex.id]).sort((a,b)=>a[0]-b[0]).map(([k,d])=>'S'+(+k+1)+' '+esc(recTxt(ex,d))).join(' · ')}</div>`).join('')}</div>`:''}
  <button class="btn3" data-a="exedit" data-b="${sh.b}" data-e="${sh.e}" data-from="obs">Editar ejercicio</button></div>`;
 }
 function exSheet(sh){
@@ -652,13 +666,13 @@ function sesSheet(sh){
  ${s.caf?`<div class="fl"><span>Cafeína</span><div style="font-size:14px">${esc(s.caf)}</div></div>`:''}${body||'<p class="sub">Sin series apuntadas.</p>'}${s.notes?`<div class="fl"><span>Notas</span><div style="font-size:14px;white-space:pre-wrap">${esc(s.notes)}</div></div>`:''}
  <div class="row" style="flex-wrap:wrap">${!s.ended?`<button class="btn2" data-a="sesend" data-s="${s.id}">Finalizar sesión</button>`:''}${p&&s.ended?`<button class="btn3" data-a="reopen" data-s="${s.id}">Reabrir</button>`:''}${p?`<button class="btn" data-a="nav" data-h="e-${p.id}">Ir al entreno</button>`:''}<button class="btn3" data-a="sesdel" data-s="${s.id}" style="${S.armed==='sd'+s.id?'background:var(--red);color:var(--onred)':''}">${S.armed==='sd'+s.id?'¿Borrar? Toca otra vez':'Borrar sesión'}</button></div></div>`;
 }
-function exLine(e,log){return `<div style="background:var(--pend);border-radius:12px;padding:10px 12px"><div style="font-weight:800">${esc(e.name)}</div><div style="font-size:14px">${Object.entries(log).sort((a,b)=>a[0]-b[0]).map(([k,d])=>'<b>S'+(+k+1)+'</b> '+esc(doneTxt(e,d))+(d.note?' <span class="sub">('+esc(d.note)+')</span>':'')).join(' · ')}</div></div>`}
+function exLine(e,log){return `<div style="background:var(--pend);border-radius:12px;padding:10px 12px"><div style="font-weight:800">${esc(e.name)}</div><div style="font-size:14px">${Object.entries(log).sort((a,b)=>a[0]-b[0]).map(([k,d])=>'<b>S'+(+k+1)+'</b> '+esc(recTxt(e,d))+(recNotes(d)?' <span class="sub">('+esc(recNotes(d))+')</span>':'')).join(' · ')}</div></div>`}
 
 /* ---------- acciones ---------- */
 function getPlan(){return PL(S.sheet?.p||S.id)}
-function lastAct(s){let t=s.started||0;for(const o of Object.values(s.log||{}))for(const d of Object.values(o))if(d&&d.t>t)t=d.t;return Math.max(t,s.updated||0)}
+function lastAct(s){let t=s.started||0;for(const o of Object.values(s.log||{}))for(const d of Object.values(o)){if(d&&d.t>t)t=d.t;if(d&&d.b&&d.b.t>t)t=d.b.t}return Math.max(t,s.updated||0)}
 function ensureSes(p){let s=curSes(p.id);if(s&&Date.now()-lastAct(s)>12*3600e3){const c=clone(s);c.ended=c.ended||Date.now();put('s',c);s=null}if(!s){s={id:rid(),planId:p.id,planName:p.name,week:curWk(p.id),date:today(),started:Date.now(),ended:null,log:{},notes:'',snap:{}}}return clone(s)}
-function exSnap(ex){return {name:ex.name,mat:ex.mat,goal:ex.goal}}
+function exSnap(ex){const o={name:ex.name,mat:ex.mat,goal:ex.goal};if(uniOf(ex)){o.uni=true;if(ex.side)o.side=ex.side}return o}
 const A={
  nav:d=>{S.sheet=null;go(d.h)},
  startnx:d=>{S.wk[d.p]=+d.w;S.blk[d.p]=-1;S.sheet=null;go('e-'+d.p)},
@@ -695,17 +709,19 @@ const A={
  expcp:async()=>{const t=$('#exp-txt');try{await navigator.clipboard.writeText(t.value);toast('Copiado')}catch(e){t.focus();t.select();try{document.execCommand('copy');toast('Copiado')}catch(_){toast('Selecciona el texto y cópialo')}}},
  obs:d=>{const p=PL(S.route==='inicio'?hoyPlan():S.id);openSheet({t:'obs',p:p.id,b:d.b,e:d.e,v:{}})},
  saveobs:()=>{const sh=S.sheet;const p=clone(PL(sh.p));const ex=findEx(p,sh.b,sh.e);ex.obs=sh.v.obs??ex.obs;sh.v={};put('p',p);toast('Observaciones guardadas')},
- set:d=>{const pid=S.route==='inicio'?hoyPlan():S.id;const p=PL(pid);const ex=findEx(p,d.b,d.e);const ses=curSes(pid);const done=ses?.log?.[d.e]?.[+d.i];
-  const v=done?clone(done):{load:setOf(ex,+d.i).load||''};openSheet({t:'set',p:pid,b:d.b,e:d.e,i:+d.i,v})},
+ set:d=>{const pid=S.route==='inicio'?hoyPlan():S.id;const p=PL(pid);const ex=findEx(p,d.b,d.e);const ses=curSes(pid);const h=+(d.h||0);const done=cellRec(ex,ses?.log?.[d.e]?.[+d.i],h);
+  const v=done?clone(done):{load:setOf(ex,+d.i).load||''};openSheet({t:'set',p:pid,b:d.b,e:d.e,i:+d.i,h,v})},
  copypauta:()=>{const sh=S.sheet;const p=PL(sh.p);const ex=findEx(p,sh.b,sh.e);const s=setOf(ex,sh.i);
   const v=sh.v;if(s.load)v.load=s.load;const num=t=>{const m=String(t||'').match(/\d+(?:[.,]\d+)?/g);return m?m[m.length-1]:''};
   if(s.reps)v.reps=num(s.reps);if(s.secs)v.secs=s.secs;if(s.rir!=null&&s.rir!=='')v.rir=s.rir;if(s.rpe)v.rpe=s.rpe;if(s.text&&ex.goal==='otro')v.text=s.text;renderSheet()},
  saveset:()=>{const sh=S.sheet;const p=PL(sh.p);const ex=findEx(p,sh.b,sh.e);const ses=ensureSes(p);
   const v={};const L=MAT[ex.mat]?.load;for(const k of ['load','reps','secs','rir','rpe','text','note']){let x=String(sh.v[k]??'').trim();if(!x)continue;if(k!=='note'&&k!=='text'&&!(k==='load'&&(L==='goma'||L==='txt')))x=x.replace(',','.');v[k]=x}
   if(!L)delete v.load;
-  v.t=Date.now();ses.log[ex.id]=ses.log[ex.id]||{};ses.log[ex.id][sh.i]=v;ses.snap=ses.snap||{};ses.snap[ex.id]=exSnap(ex);ses.planName=p.name;
-  S.sheet=null;put('s',ses);toast('S'+(sh.i+1)+' guardada')},
- delset:()=>{if(!arm('ds'))return;S.armed=null;const sh=S.sheet;const ses=clone(curSes(sh.p));if(ses?.log?.[sh.e]){delete ses.log[sh.e][sh.i];if(!Object.keys(ses.log[sh.e]).length)delete ses.log[sh.e]}S.sheet=null;put('s',ses)},
+  v.t=Date.now();ses.log[ex.id]=ses.log[ex.id]||{};const h=sh.h||0,old=ses.log[ex.id][sh.i];
+  if(uniOf(ex)){if(h){const r=clone(old||{});r.b=v;ses.log[ex.id][sh.i]=r}else{if(old&&old.b)v.b=old.b;ses.log[ex.id][sh.i]=v}}else ses.log[ex.id][sh.i]=v;
+  ses.snap=ses.snap||{};ses.snap[ex.id]=exSnap(ex);ses.planName=p.name;
+  S.sheet=null;put('s',ses);toast('S'+(sh.i+1)+(uniOf(ex)?' lado '+LADO[sideK(ex,h)]:'')+' guardada')},
+ delset:()=>{if(!arm('ds'))return;S.armed=null;const sh=S.sheet;const ses=clone(curSes(sh.p));if(ses?.log?.[sh.e]){const ex=findEx(PL(sh.p),sh.b,sh.e),r=ses.log[sh.e][sh.i];if(ex&&uniOf(ex)&&r){const keep=sh.h?partA(r):(r.b?{b:r.b}:null);if(keep)ses.log[sh.e][sh.i]=keep;else delete ses.log[sh.e][sh.i]}else delete ses.log[sh.e][sh.i];if(!Object.keys(ses.log[sh.e]).length)delete ses.log[sh.e]}S.sheet=null;put('s',ses)},
  notes:d=>openSheet({t:'notes',p:d.p,v:{}}),
  savenotes:()=>{const sh=S.sheet;const p=PL(sh.p);const ses=ensureSes(p);ses.notes=String(sh.v.notes??ses.notes??'');S.sheet=null;put('s',ses);toast('Notas guardadas')},
  finish:d=>{const ses=curSes(d.p);if(!ses){toast('Aún no has apuntado ninguna serie');return}if(!arm('fin'+d.p))return;S.armed=null;const s=clone(ses);s.ended=Date.now();S.blk[d.p]=-1;put('s',s);const rp=D.plans[d.p];if(rp&&NW(rp)>1&&s.week){const nx=Math.min(NW(rp),s.week+1);const r=clone(rp);r.curWeek=nx;S.wk[d.p]=nx;put('p',r);toast(nx>s.week?'Sesión finalizada. La próxima vez: semana '+nx:'Sesión finalizada')}else toast('Sesión finalizada')},
