@@ -47,7 +47,7 @@ select.in{text-align:left;appearance:none;-webkit-appearance:none}
 #side{display:none}
 .uni{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
 .uni .cell{padding:2px 1px}
-.uni .cell .cv,.uni .cell .cs{font-size:13px}
+.uni .cell .cv{font-size:14px}
 .cell .cl{font-size:9px;font-weight:700;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
 #app{flex:1;display:flex;flex-direction:column;min-height:100vh;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 #tabbar{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--sf);border-top:1px solid var(--line);padding:4px 0 env(safe-area-inset-bottom);z-index:20}
@@ -75,8 +75,8 @@ select.in{text-align:left;appearance:none;-webkit-appearance:none}
 .exb small{font-size:12px;color:var(--sub)}
 .exb small i{font-style:normal;color:var(--redt);font-weight:700}
 .cell{display:flex;flex-direction:column;align-items:center;justify-content:center;border:0;font-weight:800;color:#fff;background:var(--card);border-radius:10px;padding:2px;min-height:58px;line-height:1.15}
-.cell .cv{font-size:15px}
-.cell .cs{font-size:15px;font-weight:800;opacity:1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell .cv{font-size:16px}
+.cell .cs{font-size:10px;font-weight:600;opacity:.85;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cn{background:var(--red);color:var(--onred)}
 .cp{background:var(--pend);color:var(--sub);font-weight:600}
 .cell.sel{box-shadow:0 0 0 3px var(--sf),0 0 0 5px var(--red)}
@@ -169,7 +169,7 @@ body{background:var(--bg)}
 .gh span{text-transform:none;letter-spacing:0;font-weight:600;font-size:12px}
 .r{background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:8px}
 .cell{background:var(--done);color:var(--ink);border-radius:8px}
-.cell .cs{opacity:1}
+.cell .cs{opacity:.7}
 .cp{background:none;color:var(--sub);box-shadow:inset 0 0 0 1px var(--line);font-weight:500}
 .cn{background:none;color:var(--redt);box-shadow:inset 0 0 0 2px var(--red);font-weight:800}
 .cell.sel{box-shadow:inset 0 0 0 2px var(--red);background:light-dark(#FDECEA,#3a1d1a)}
@@ -347,6 +347,8 @@ function blockDone(b,ses){if(!b.exercises.length)return false;for(const e of b.e
 function curCell(b,ses){for(let i=0;i<b.rounds;i++)for(const e of b.exercises)for(const h of hs(e))if(!cellRec(e,ses?.log?.[e.id]?.[i],h))return e.id+':'+i+':'+h;return ''}
 function fitSets(ex,n){ex.sets=ex.sets||[];if(!ex.sets.length)ex.sets.push({});while(ex.sets.length<n)ex.sets.push(clone(ex.sets[ex.sets.length-1]));if(ex.sets.length>n)ex.sets.length=n}
 function prevDone(pid,exid,i,curId,ex,h){for(const s of sessOf(pid)){if(s.id===curId)continue;let d=s.log?.[exid]?.[i];if(ex)d=cellRec(ex,d,h||0);if(d)return {d,s}}return null}
+/* caja de serie: el peso grande arriba y las repes pequeñas debajo */
+function cellTxt(ex,d){const l=shortLoad(ex,d.load);const r=d.reps?d.reps+' reps':(d.secs?d.secs+' s':(d.text?'✓':''));return l?[l,r]:[r||'✓','']}
 const nm=s=>String(s||'').trim().toLowerCase();
 /* ---------- semanas del mesociclo ---------- */
 const NW=p=>Math.min(8,Math.max(1,(p&&p.weeks)|0||4));
@@ -488,7 +490,7 @@ function planView(p,isHoy){
  const cols=`grid-template-columns:minmax(120px,1fr) repeat(${n},minmax(${cw[0]}px,${cw[1]}px))`;
  const rows=b.exercises.map(ex=>`<div class="r grid" style="${cols}"><button class="exb" data-a="obs" data-b="${b.id}" data-e="${ex.id}" aria-label="Observaciones de ${esc(ex.name)}"><b>${esc(ex.name||'Ejercicio')}</b><small>${MAT[ex.mat]?.load==='goma'&&setOf(ex,0).load&&gomaHex(setOf(ex,0).load)?`<span class="dot" style="background:${gomaHex(setOf(ex,0).load)}"></span>`:''}${esc(exSummary(ex))}${ex.obs?' <i>· obs.</i>':''}</small></button>`+
   Array.from({length:n},(_,i)=>{const u=uniOf(ex);const cells=hs(ex).map(h=>{const d=cellRec(ex,ses?.log?.[ex.id]?.[i],h);let cls='cell',main,small='';const key=ex.id+':'+i+':'+h;
-   if(d){main=d.reps||(d.secs?d.secs+' s':'')||(d.text?'✓':'')||'✓';small=shortLoad(ex,d.load)+(d.note?' ✎':'')}else{cls+=(cc===key)?' cn':' cp';main='S'+(i+1)}
+   if(d){[main,small]=cellTxt(ex,d);if(d.note)small+=' ✎'}else{cls+=(cc===key)?' cn':' cp';main='S'+(i+1)}
    if(sel===key)cls+=' sel';
    return `<button class="${cls}" data-a="set" data-b="${b.id}" data-e="${ex.id}" data-i="${i}" data-h="${h}" aria-label="${esc(ex.name)}, serie ${i+1}${u?', lado '+LADO[sideK(ex,h)]:''}${d?', hecha':''}">${u?`<span class="cl">${sideS(ex,h)}</span>`:''}<span class="cv">${esc(main)}</span>${small?`<span class="cs">${esc(small.trim())}</span>`:''}</button>`}).join('');
    return u?`<div class="uni">${cells}</div>`:cells}).join('')+`</div>`).join('');
@@ -547,7 +549,7 @@ function histView(){
    body+=`<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="stat"><span class="lbl">Mejor serie</span><b>${esc(best?doneTxt(ex0,best.d):'—')}</b></div><div class="stat"><span class="lbl">Sesiones</span><b>${rows.length}</b></div></div>
    <div class="hsc"><div style="display:flex;flex-direction:column;gap:6px;min-width:${96+n*54}px"><div class="grid gh" style="${cols}"><span>Día</span>${Array.from({length:n},(_,i)=>`<span>S${i+1}</span>`).join('')}</div>`+
    rows.map(r=>`<div class="r grid" style="${cols};align-items:center"><div><div style="font-weight:800;font-size:14px;text-transform:uppercase">${esc(fdate(r.s.date,{day:'numeric',month:'short'}))}${best&&best.s===r.s?' <span class="tag">RÉCORD</span>':''}</div><div class="sub" style="font-size:11px">${esc(Object.values(r.log).map(recNotes).filter(Boolean).join(' · ').slice(0,60))}</div></div>`+
-    Array.from({length:n},(_,i)=>{const u=uniOf(r.ex);const c=hs(r.ex).map(h=>{const d=cellRec(r.ex,r.log[i],h);return d?`<span class="cell" style="min-height:50px">${u?`<span class="cl">${sideS(r.ex,h)}</span>`:''}<span class="cv">${esc(d.reps||(d.secs?d.secs+' s':'✓'))}</span><span class="cs">${esc(shortLoad(r.ex,d.load))}</span></span>`:`<span class="cell cp" style="min-height:50px">·</span>`}).join('');return u?`<div class="uni">${c}</div>`:c}).join('')+`</div>`).join('')+`</div></div>`;
+    Array.from({length:n},(_,i)=>{const u=uniOf(r.ex);const c=hs(r.ex).map(h=>{const d=cellRec(r.ex,r.log[i],h);return d?`<span class="cell" style="min-height:50px">${u?`<span class="cl">${sideS(r.ex,h)}</span>`:''}<span class="cv">${esc(cellTxt(r.ex,d)[0])}</span><span class="cs">${esc(cellTxt(r.ex,d)[1])}</span></span>`:`<span class="cell cp" style="min-height:50px">·</span>`}).join('');return u?`<div class="uni">${c}</div>`:c}).join('')+`</div>`).join('')+`</div></div>`;
   }
  }
  return `<div class="top"><h1 style="text-transform:uppercase">Historial</h1><div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="${S.hv==='dia'}" data-a="hv" data-v="dia">Por día</button><button class="tab" role="tab" aria-selected="${S.hv==='ex'}" data-a="hv" data-v="ex">Por ejercicio</button></div></div><div class="wrap">${body}</div>`;
@@ -590,7 +592,7 @@ function setSheet(sh){
  <div class="box done"><div class="lbl" style="color:var(--redt)">Lo que he hecho</div><div class="fields">${df.map(f=>fieldInput('d-'+f,f,ex,v[f]??'',{done:true,short:true})).join('')}</div>
  <input class="in l" id="d-note" data-f="note" value="${esc(v.note??'')}" placeholder="Nota de esta serie" style="font-weight:500"></div>
  ${todayPrev||prev?`<div class="sub" style="font-size:13px">${todayPrev?`${esc(tpL)} de hoy: ${esc(doneTxt(ex,todayPrev))}`:''}${todayPrev&&prev?'<br>':''}${prev?`Última vez (${esc(fdate(prev.s.date,{day:'numeric',month:'short'}))}${prev.s.week?', sem. '+prev.s.week:''}): ${esc(doneTxt(ex,prev.d))}`:''}</div>`:''}
- <div class="row"><button class="btn" style="flex:1" data-a="copypauta">Copiar pauta</button><button class="btn2" style="flex:1.4" data-a="saveset">Guardar S${i+1}${u?' '+sideS(ex,h):''}</button></div>
+ <div class="row"><button class="btn" style="flex:1" data-a="copypauta">Copiar pauta</button>${todayPrev?`<button class="btn" style="flex:1" data-a="copyprev">Copiar ${esc(u&&h?sideS(ex,0)+' S'+(i+1):'S'+i+(u?' '+sideS(ex,h):''))}</button>`:''}</div><div class="row"><button class="btn2" style="flex:1" data-a="saveset">Guardar S${i+1}${u?' '+sideS(ex,h):''}</button></div>
  ${done?`<button class="link" data-a="delset">${S.armed==='ds'?'¿Borrar este registro? Toca otra vez':'Borrar lo apuntado en esta serie'}</button>`:''}</div>`;
 }
 function obsSheet(sh){
@@ -717,6 +719,9 @@ const A={
  saveobs:()=>{const sh=S.sheet;const p=clone(PL(sh.p));const ex=findEx(p,sh.b,sh.e);ex.obs=sh.v.obs??ex.obs;sh.v={};put('p',p);toast('Observaciones guardadas')},
  set:d=>{const pid=S.route==='inicio'?hoyPlan():S.id;const p=PL(pid);const ex=findEx(p,d.b,d.e);const ses=curSes(pid);const h=+(d.h||0);const done=cellRec(ex,ses?.log?.[d.e]?.[+d.i],h);
   const v=done?clone(done):{load:setOf(ex,+d.i).load||''};openSheet({t:'set',p:pid,b:d.b,e:d.e,i:+d.i,h,v})},
+ copyprev:()=>{const sh=S.sheet;const p=PL(sh.p);const ex=findEx(p,sh.b,sh.e);const ses=curSes(p.id);const h=sh.h||0,u=uniOf(ex);
+  const src=u&&h?cellRec(ex,ses?.log?.[ex.id]?.[sh.i],0):(sh.i>0?cellRec(ex,ses?.log?.[ex.id]?.[sh.i-1],h):null);if(!src){toast('No hay serie anterior apuntada');return}
+  for(const k of ['load','reps','secs','rir','rpe','text'])if(src[k]!=null&&src[k]!=='')sh.v[k]=src[k];renderSheet()},
  copypauta:()=>{const sh=S.sheet;const p=PL(sh.p);const ex=findEx(p,sh.b,sh.e);const s=setOf(ex,sh.i);
   const v=sh.v;if(s.load)v.load=s.load;const num=t=>{const m=String(t||'').match(/\d+(?:[.,]\d+)?/g);return m?m[m.length-1]:''};
   if(s.reps)v.reps=num(s.reps);if(s.secs)v.secs=s.secs;if(s.rir!=null&&s.rir!=='')v.rir=s.rir;if(s.rpe)v.rpe=s.rpe;if(s.text&&ex.goal==='otro')v.text=s.text;renderSheet()},
