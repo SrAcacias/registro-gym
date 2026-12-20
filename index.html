@@ -316,8 +316,9 @@ const lastSes=pid=>sessOf(pid).find(s=>s.ended);
 function findBlock(p,bid){return p.blocks.find(b=>b.id===bid)}
 function findEx(p,bid,eid){const b=findBlock(p,bid);return b&&b.exercises.find(e=>e.id===eid)}
 const setOf=(ex,i)=>ex.sets[i]||ex.sets[ex.sets.length-1]||{};
-const DBN=ex=>ex&&ex.mat==='mancuernas'?(+ex.dbn||0):0;
-const loadLbl=(ex,short)=>{const L=MAT[ex.mat]?.load;if(DBN(ex))return short?'Kg c/u':'Kg por mancuerna';return short?LOADS[L]:LOADL[L]};
+const PAIR={mancuernas:['mancuerna','mancuernas'],kettlebell:['kettlebell','kettlebells']};
+const DBN=ex=>ex&&PAIR[ex.mat]?(+ex.dbn||0):0;
+const loadLbl=(ex,short)=>{const L=MAT[ex.mat]?.load;if(DBN(ex))return short?'Kg c/u':'Kg por '+PAIR[ex.mat][0];return short?LOADS[L]:LOADL[L]};
 function loadTxt(ex,v){const L=MAT[ex.mat]?.load;if(!L||v==null||v==='')return '';return L==='kg'?(DBN(ex)?DBN(ex)+' × ':'')+v+' kg':L==='cm'?v+' cm':L==='goma'?'goma '+String(v).toLowerCase():String(v)}
 function shortLoad(ex,v){const L=MAT[ex.mat]?.load;if(!L||v==null||v==='')return '';return L==='kg'?v+' kg':L==='cm'?v+' cm':String(v).toLowerCase()}
 function goalTxt(ex,s){const g=ex.goal,o=[];
@@ -580,7 +581,7 @@ function setSheet(sh){
  const p=PL(sh.p);const b=p&&findBlock(p,sh.b);const ex=b&&findEx(p,sh.b,sh.e);if(!ex)return '';
  const i=sh.i,h=sh.h||0,u=uniOf(ex),n=b.rounds,s=setOf(ex,i),ses=curSes(p.id),rec=ses?.log?.[ex.id]?.[i],done=cellRec(ex,rec,h);const L=MAT[ex.mat]?.load;
  const v=sh.v;const prev=prevDone(p.id,ex.id,i,ses?.id,ex,h);const tp=u&&h?cellRec(ex,rec,0):(i>0?cellRec(ex,ses?.log?.[ex.id]?.[i-1],h):null);const tpL=u&&h?`S${i+1} lado ${LADO[sideK(ex,0)]}`:`S${i}${u?' lado '+LADO[sideK(ex,h)]:''}`;const todayPrev=tp;
- const pk=[[L?(DBN(ex)?(DBN(ex)===2?'Dos mancuernas de':'Una mancuerna de'):LOADL[L].replace(' (kg)','').replace(' (cm)','')):'Material',L?(L==='kg'&&s.load?s.load+' kg':L==='cm'&&s.load?s.load+' cm':s.load||'—'):'Ninguno']];
+ const pk=[[L?(DBN(ex)?(DBN(ex)===2?'Dos '+PAIR[ex.mat][1]+' de':'Una '+PAIR[ex.mat][0]+' de'):LOADL[L].replace(' (kg)','').replace(' (cm)','')):'Material',L?(L==='kg'&&s.load?s.load+' kg':L==='cm'&&s.load?s.load+' cm':s.load||'—'):'Ninguno']];
  for(const f of GOAL[ex.goal].f)pk.push([FL[f],s[f]?(f==='pct'?s[f]+'%':f==='secs'?s[f]+' s'+(uniOf(ex)?'/lado':''):s[f]):'—']);
  if(uniOf(ex))pk.push(['Unilateral',ex.side?'Empieza '+SIDE[ex.side]:'Sí']);
  const df=['load'].concat(DONEF[ex.goal]);
@@ -606,12 +607,12 @@ function obsSheet(sh){
 function exSheet(sh){
  const p=PL(sh.p);const b=p&&findBlock(p,sh.b);if(!b)return '';
  const ex=sh.draft;fitSets(ex,b.rounds);const L=MAT[ex.mat]?.load;const fs=(L?['load']:[]).concat(GOAL[ex.goal].f);
- const X=L==='goma'||ex.mat==='mancuernas';const rowsN=ex.same?1:b.rounds;const cols=`grid-template-columns:30px repeat(${fs.length},minmax(0,1fr))`;
+ const X=L==='goma'||!!PAIR[ex.mat];const PW=PAIR[ex.mat]||[];const rowsN=ex.same?1:b.rounds;const cols=`grid-template-columns:30px repeat(${fs.length},minmax(0,1fr))`;
  return `<div class="sh"><div class="row sp"><button class="link" data-a="close" style="color:var(--sub)">Cancelar</button><h2 style="font-size:17px;font-weight:800">${sh.e?'Editar ejercicio':'Nuevo ejercicio'}</h2><button class="link" data-a="saveex">${sh.e?'Guardar':'Añadir'}</button></div>
  <div class="sub" style="font-size:13px">En <b style="color:var(--ink)">${esc(BLKN(b.kind))} · ${b.rounds} ${b.rounds===1?'vuelta':'vueltas'}</b>, así que tendrá ${Array.from({length:b.rounds},(_,i)=>'S'+(i+1)).join(', ')}.</div>
  <div class="fl"><span>1 · Material o tipo</span><div class="mats">${Object.entries(MAT).map(([k,m])=>`<button data-a="mat" data-k="${k}" aria-pressed="${ex.mat===k}">${m.n}</button>`).join('')}</div></div>
  ${L==='goma'?`<div class="fl"><span>2 · ¿Qué goma?</span><div class="sw">${GOMAS.map(([g,c])=>`<button data-a="goma" data-g="${g}" aria-pressed="${nm(ex.sets[0].load)===nm(g)}"><span style="background:${c}"></span>${g}</button>`).join('')}</div><span class="sub" style="text-transform:none;letter-spacing:0;font-weight:500;font-size:12px">Si es otra, escríbela en la pauta.</span></div>`:''}
- ${ex.mat==='mancuernas'?`<div class="fl"><span>2 · ¿Una o dos mancuernas?</span><div class="chips"><button class="chip red" data-a="dbn" data-k="1" aria-pressed="${DBN(ex)===1}">Una mancuerna</button><button class="chip red" data-a="dbn" data-k="2" aria-pressed="${DBN(ex)===2}">Dos mancuernas</button></div><span class="sub" style="text-transform:none;letter-spacing:0;font-weight:500;font-size:12px">El peso se apunta siempre de una sola mancuerna: con dos de 14 kg pones 14.</span></div>`:''}
+ ${PAIR[ex.mat]?`<div class="fl"><span>2 · ¿Una o dos ${PW[1]}?</span><div class="chips"><button class="chip red" data-a="dbn" data-k="1" aria-pressed="${DBN(ex)===1}">Una ${PW[0]}</button><button class="chip red" data-a="dbn" data-k="2" aria-pressed="${DBN(ex)===2}">Dos ${PW[1]}</button></div><span class="sub" style="text-transform:none;letter-spacing:0;font-weight:500;font-size:12px">El peso se apunta siempre de una sola ${PW[0]}: con dos de 14 kg pones 14.</span></div>`:''}
  <label class="fl"><span>${X?3:2} · Ejercicio</span><input class="in l" id="x-name" data-f="name" value="${esc(ex.name)}" placeholder="Ej.: Sentadilla goblet" autofocus autocomplete="off"></label>
  <div class="fl"><span>${X?4:3} · Objetivo</span><div class="chips">${Object.entries(GOAL).map(([k,g])=>`<button class="chip red" data-a="goal" data-k="${k}" aria-pressed="${ex.goal===k}">${g.n}</button>`).join('')}</div></div>
  <div class="box" style="background:var(--bg)"><div class="row sp"><span class="lbl">${X?5:4} · Pauta por serie</span><button class="tog" data-a="same" aria-pressed="${!!ex.same}"><i></i>Igual en todas</button></div>
@@ -699,7 +700,7 @@ const A={
  goal:d=>{S.sheet.draft.goal=d.k;renderSheet()},
  same:()=>{const x=S.sheet.draft;x.same=!x.same;if(x.same)x.sets=x.sets.map(()=>clone(x.sets[0]));renderSheet()},
  lado:()=>{const x=S.sheet.draft;x.uni=!uniOf(x);delete x.lado;renderSheet()},
- saveex:()=>{const sh=S.sheet,x=clone(sh.draft);x.name=String(x.name||'').trim();if(!x.name){toast('Ponle nombre al ejercicio');$('#x-name')?.focus();return}if(x.mat==='mancuernas'&&!DBN(x)){toast('Elige si es con una o con dos mancuernas');return}if(x.mat!=='mancuernas')delete x.dbn;
+ saveex:()=>{const sh=S.sheet,x=clone(sh.draft);x.name=String(x.name||'').trim();if(!x.name){toast('Ponle nombre al ejercicio');$('#x-name')?.focus();return}if(PAIR[x.mat]&&!DBN(x)){toast('Elige si es con una o con dos '+PAIR[x.mat][1]);return}if(!PAIR[x.mat])delete x.dbn;
   const p=clone(PL(sh.p));const b=findBlock(p,sh.b);if(x.same)x.sets=x.sets.map(()=>clone(x.sets[0]));fitSets(x,b.rounds);
   if(sh.e){const i=b.exercises.findIndex(e=>e.id===sh.e);x.id=sh.e;b.exercises[i]=x}else{x.id=rid();b.exercises.push(x)}
   S.sheet=null;put('p',p);toast(sh.e?'Ejercicio guardado':'Ejercicio añadido')},
