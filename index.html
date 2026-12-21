@@ -119,6 +119,7 @@ body.open #scrim,body.open #sheet{display:block}
 .ps b{font-size:13px}
 .ps .h{font-size:10px;font-weight:800;color:var(--sub);text-align:center;letter-spacing:.06em;text-transform:uppercase}
 .ps .in{height:40px}
+.in.ind{height:40px;font-size:15px;font-weight:500;margin:-2px 0 6px}
 .tog{display:flex;align-items:center;gap:8px;background:none;border:0;font-size:13px;color:var(--sub);font-weight:700;min-height:40px}
 .tog i{width:34px;height:20px;border-radius:10px;background:var(--pend);position:relative;box-shadow:inset 0 0 0 1px var(--line)}
 .tog i::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:var(--sub)}
@@ -588,7 +589,7 @@ function setSheet(sh){
  if(uniOf(ex))pk.push(['Unilateral',ex.side?'Empieza '+SIDE[ex.side]:'Sí']);
  const df=['load'].concat(DONEF[ex.goal]);
  return `<div class="sh"><div class="row sp" style="align-items:flex-start"><div><div class="lbl" style="color:var(--redt)">SERIE ${i+1} DE ${n}${u?' · LADO '+LADO[sideK(ex,h)].toUpperCase():''}${L?'':' · SIN MATERIAL'}</div><h2 style="font-size:24px;font-weight:800;line-height:1.15">${esc(ex.name)}</h2></div>${closeBtn}</div>
- <div class="box"><div class="lbl">Lo que te pauta tu entrenadora</div><div class="kv">${pk.map(([k,val])=>`<div><span>${esc(k)}</span><b>${L==='goma'&&k==='Goma'&&gomaHex(val)?`<span class="dot" style="background:${gomaHex(val)}"></span>`:''}${esc(val)}</b></div>`).join('')}</div>${ex.obs?`<div class="sub" style="font-size:13px">${esc(ex.obs)}</div>`:''}</div>
+ <div class="box"><div class="lbl">Lo que te pauta tu entrenadora</div><div class="kv">${pk.map(([k,val])=>`<div><span>${esc(k)}</span><b>${L==='goma'&&k==='Goma'&&gomaHex(val)?`<span class="dot" style="background:${gomaHex(val)}"></span>`:''}${esc(val)}</b></div>`).join('')}</div>${s.ind?`<div style="font-size:14px"><span class="sub" style="font-size:12px;display:block">Indicaciones de esta serie</span>${esc(s.ind)}</div>`:''}${ex.obs?`<div class="sub" style="font-size:13px">${esc(ex.obs)}</div>`:''}</div>
  <div class="box done"><div class="lbl" style="color:var(--redt)">Lo que he hecho</div><div class="fields">${df.map(f=>fieldInput('d-'+f,f,ex,v[f]??'',{done:true,short:true})).join('')}</div>
  <input class="in l" id="d-note" data-f="note" value="${esc(v.note??'')}" placeholder="Nota de esta serie" style="font-weight:500"></div>
  ${todayPrev||prev?`<div class="sub" style="font-size:13px">${todayPrev?`${esc(tpL)} de hoy: ${esc(doneTxt(ex,todayPrev))}`:''}${todayPrev&&prev?'<br>':''}${prev?`Última vez (${esc(fdate(prev.s.date,{day:'numeric',month:'short'}))}${prev.s.week?', sem. '+prev.s.week:''}): ${esc(doneTxt(ex,prev.d))}`:''}</div>`:''}
@@ -619,7 +620,7 @@ function exSheet(sh){
  <div class="fl"><span>${X?4:3} · Objetivo</span><div class="chips">${Object.entries(GOAL).map(([k,g])=>`<button class="chip red" data-a="goal" data-k="${k}" aria-pressed="${ex.goal===k}">${g.n}</button>`).join('')}</div></div>
  <div class="box" style="background:var(--bg)"><div class="row sp"><span class="lbl">${X?5:4} · Pauta por serie</span><button class="tog" data-a="same" aria-pressed="${!!ex.same}"><i></i>Igual en todas</button></div>
   <div class="ps" style="${cols}"><span></span>${fs.map(f=>`<span class="h">${f==='load'?loadLbl(ex,true):FL[f]}</span>`).join('')}</div>
-  ${Array.from({length:rowsN},(_,i)=>`<div class="ps" style="${cols}"><b>${ex.same?'Todas':'S'+(i+1)}</b>${fs.map(f=>`<input class="in${f==='text'?' l':''}" id="x-s${i}-${f}" data-f="s:${i}:${f}" value="${esc(ex.sets[i][f]??'')}" ${f==='load'&&L==='goma'?'list="gomas"':''} inputmode="${f==='load'&&L!=='goma'&&L!=='txt'||f==='pct'||f==='secs'?'decimal':'text'}" aria-label="${(f==='load'?LOADL[L]:FL[f])+' '+(ex.same?'todas las series':'S'+(i+1))}" autocomplete="off" placeholder="${f==='reps'?'8–10':f==='rir'?'3-4 o 4+':''}">`).join('')}</div>`).join('')}
+  ${Array.from({length:rowsN},(_,i)=>`<div class="ps" style="${cols}"><b>${ex.same?'Todas':'S'+(i+1)}</b>${fs.map(f=>`<input class="in${f==='text'?' l':''}" id="x-s${i}-${f}" data-f="s:${i}:${f}" value="${esc(ex.sets[i][f]??'')}" ${f==='load'&&L==='goma'?'list="gomas"':''} inputmode="${f==='load'&&L!=='goma'&&L!=='txt'||f==='pct'||f==='secs'?'decimal':'text'}" aria-label="${(f==='load'?LOADL[L]:FL[f])+' '+(ex.same?'todas las series':'S'+(i+1))}" autocomplete="off" placeholder="${f==='reps'?'8–10':f==='rir'?'3-4 o 4+':''}">`).join('')}</div><input class="in l ind" id="x-s${i}-ind" data-f="s:${i}:ind" value="${esc(ex.sets[i].ind??'')}" aria-label="Indicaciones ${ex.same?'de todas las series':'de S'+(i+1)}" placeholder="Indicaciones ${ex.same?'(todas las series)':'de S'+(i+1)}" autocomplete="off">`).join('')}
 </div>
  <div class="fl"><button class="tog" data-a="lado" aria-pressed="${!!uniOf(ex)}" style="align-self:flex-start"><i></i>Ejercicio unilateral</button>
   ${uniOf(ex)?`<span>Primera serie con el lado</span><div class="chips"><button class="chip red" data-a="side" data-k="izq" aria-pressed="${ex.side==='izq'}">Izquierdo</button><button class="chip red" data-a="side" data-k="der" aria-pressed="${ex.side==='der'}">Derecho</button></div>`:''}</div>
