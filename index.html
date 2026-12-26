@@ -786,7 +786,12 @@ function start(){
   addEventListener('online',()=>pull());
   setInterval(()=>{if(document.visibilityState==='visible'&&!S.sheet)pull();else flush()},60000);
  }
- if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+ if('serviceWorker' in navigator&&location.protocol==='https:'){
+  const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
+  // versión nueva instalada: recargar para usarla (si no estás escribiendo en una serie)
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||reloaded)return;const go=()=>{if(reloaded)return;reloaded=true;flush&&flush();location.reload()};if(!S.sheet)go();else{const t=setInterval(()=>{if(!S.sheet){clearInterval(t);go()}},1000)}});
+ }
 }
 start();
 }
